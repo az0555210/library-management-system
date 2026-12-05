@@ -1,0 +1,12 @@
+{
+  "books": [
+    { "id": "1", "title": "The Cruise", "author": "Tony Smith", "category": "Travel & Adventure", "borrowedBy": "", "borrowedAt": "", "dueDate": "" },
+    { "id": "2", "title": "Warriors", "author": "Davidson", "category": 	"Action & History", "borrowedBy": "", "borrowedAt": "", "dueDate": "" },
+    { "id": "3", "title": "The Forgers", "author": "Michael Brown", "category": "Crime & Thriller", "borrowedBy": "", "borrowedAt": "", "dueDate": "" },
+    { "id": "4", "title": "Speed Demons", "author": "Alex Johnson", "category": "Sports & Racing", "borrowedBy": "", "borrowedAt": "", "dueDate": "" }
+  ],
+  "members": [
+    { "id": "1", "name": "Ayesha Khan", "email": "ayesha11@mail.com", "phone": "03001234567" },
+    { "id": "2", "name": "Bilal Ahmed", "email": "bilal79@mail.com", "phone": "03007654321" }
+  ]
+}
