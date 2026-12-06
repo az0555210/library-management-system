@@ -28,7 +28,7 @@
         <span class="avatar" aria-hidden="true">L</span>
         <div><strong>Librarian</strong><span>Administrator</span></div>
       </div>
-      <p class="sidebar-foot">Powered by MockAPI</p>
+      <p class="sidebar-foot">Local library data</p>
     </aside>
     <div id="backdrop" class="backdrop"></div>
 
@@ -45,7 +45,7 @@
         </div>
       </header>
       <main id="view" class="view" tabindex="-1"></main>
-      <footer class="site-footer">&copy; <span id="year">2026</span> LibraryHub. Library Management System.</footer>
+      <footer class="site-footer">&copy; <span id="year"><script>document.getElementById('year').textContent = new Date().getFullYear();</script></span> LibraryHub. Library Management System.</footer>
     </div>
   </div>
 

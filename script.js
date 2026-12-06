@@ -1,4 +1,3 @@
-const API_BASE = "http://localhost:3000";
 const $ = (sel) => document.querySelector(sel);
 const viewEl = $("#view");
 
@@ -10,34 +9,6 @@ const state = {
   search: "",
   searchField: "all",
   borrowFilter: "all",
-};
-
-/* ---------- API ---------- */
-
-async function request(path, options = {}) {
-  const ctrl = new AbortController();
-  const timer = setTimeout(() => ctrl.abort(), 12000);
-  try {
-    const res = await fetch(`${API_BASE}/${path}`, {
-      headers: { "Content-Type": "application/json" },
-      signal: ctrl.signal,
-      ...options,
-    });
-    if (!res.ok) throw new Error(`The request for "${path}" failed (${res.status})`);
-    return await res.json();
-  } catch (err) {
-    if (err.name === "AbortError") throw new Error(`The request for "${path}" timed out`);
-    throw err;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-const api = {
-  list: (r) => request(r),
-  create: (r, data) => request(r, { method: "POST", body: JSON.stringify(data) }),
-  update: (r, id, data) => request(`${r}/${id}`, { method: "PUT", body: JSON.stringify(data) }),
-  remove: (r, id) => request(`${r}/${id}`, { method: "DELETE" }),
 };
 
 /* ---------- Helpers ---------- */
@@ -73,6 +44,7 @@ const isOverdue = (b) => isBorrowed(b) && Boolean(b.dueDate) && b.dueDate < toda
 const findMember = (id) => state.members.find((m) => String(m.id) === String(id));
 const memberName = (id) => (findMember(id) ? findMember(id).name : "Unknown member");
 const byId = (a, b) => Number(a.id) - Number(b.id);
+const nextId = (items) => String(items.reduce((max, item) => Math.max(max, Number(item.id) || 0), 0) + 1);
 
 const ICONS = {
   books: '<path d="M4 5a2 2 0 0 1 2-2h12v16H6a2 2 0 0 0-2 2z"/><path d="M4 21a2 2 0 0 1 2-2h12"/>',
@@ -180,7 +152,7 @@ function openForm({ title, fields, values = {}, submitLabel = "Save", onSubmit }
 
   dForm.onsubmit = async (e) => {
     e.preventDefault();
-    if (!dForm.checkValidity()) {
+  if (!dForm.checkValidity()) {
       dForm.reportValidity();
       return;
     }
@@ -298,14 +270,12 @@ function bookForm(book) {
     ],
     values: book || {},
     submitLabel: book ? "Save changes" : "Add book",
-    onSubmit: async (data) => {
+    onSubmit: (data) => {
       if (book) {
-        const updated = await api.update("books", book.id, { ...book, ...data });
-        state.books = state.books.map((b) => (b.id === book.id ? updated : b));
+        state.books = state.books.map((b) => (b.id === book.id ? { ...b, ...data } : b));
         showToast("Book updated.");
       } else {
-        const created = await api.create("books", { ...data, borrowedBy: "", borrowedAt: "", dueDate: "" });
-        state.books.push(created);
+        state.books.push({ id: nextId(state.books), ...data, borrowedBy: "", borrowedAt: "", dueDate: "" });
         showToast("Book added.");
       }
       render();
@@ -313,17 +283,12 @@ function bookForm(book) {
   });
 }
 
-async function deleteBook(book) {
+function deleteBook(book) {
   if (isBorrowed(book)) return showToast("This book is borrowed. Return it before deleting.", "error");
   if (!confirm(`Delete "${book.title}"?`)) return;
-  try {
-    await api.remove("books", book.id);
-    state.books = state.books.filter((b) => b.id !== book.id);
-    showToast("Book deleted.");
-    render();
-  } catch {
-    showToast("Couldn't delete the book.", "error");
-  }
+  state.books = state.books.filter((b) => b.id !== book.id);
+  showToast("Book deleted.");
+  render();
 }
 
 function booksView() {
@@ -386,13 +351,12 @@ function memberForm(member) {
     ],
     values: member || {},
     submitLabel: member ? "Save changes" : "Add member",
-    onSubmit: async (data) => {
+    onSubmit: (data) => {
       if (member) {
-        const updated = await api.update("members", member.id, { ...member, ...data });
-        state.members = state.members.map((m) => (m.id === member.id ? updated : m));
+        state.members = state.members.map((m) => (m.id === member.id ? { ...m, ...data } : m));
         showToast("Member updated.");
       } else {
-        state.members.push(await api.create("members", data));
+        state.members.push({ id: nextId(state.members), ...data });
         showToast("Member added.");
       }
       render();
@@ -400,19 +364,14 @@ function memberForm(member) {
   });
 }
 
-async function deleteMember(member) {
+function deleteMember(member) {
   if (state.books.some((b) => String(b.borrowedBy) === String(member.id))) {
     return showToast("This member still has borrowed books. Return them first.", "error");
   }
   if (!confirm(`Delete ${member.name}?`)) return;
-  try {
-    await api.remove("members", member.id);
-    state.members = state.members.filter((m) => m.id !== member.id);
-    showToast("Member deleted.");
-    render();
-  } catch {
-    showToast("Couldn't delete the member.", "error");
-  }
+  state.members = state.members.filter((m) => m.id !== member.id);
+  showToast("Member deleted.");
+  render();
 }
 
 function membersView() {
@@ -438,14 +397,9 @@ function membersView() {
 
 /* ---------- Borrow & Return ---------- */
 
-async function saveBook(book, changes, message) {
-  try {
-    const updated = await api.update("books", book.id, { ...book, ...changes });
-    state.books = state.books.map((b) => (b.id === book.id ? updated : b));
-    showToast(message);
-  } catch {
-    showToast("Couldn't save. Please try again.", "error");
-  }
+function saveBook(book, changes, message) {
+  state.books = state.books.map((b) => (b.id === book.id ? { ...b, ...changes } : b));
+  showToast(message);
   render();
 }
 
@@ -532,17 +486,18 @@ function render() {
 }
 
 async function init() {
-  if (API_BASE.includes("YOUR_PROJECT_ID")) {
-    state.error = "Setup needed: add your MockAPI base URL to API_BASE at the top of script.js.";
-    return render();
-  }
   try {
-    const [books, members] = await Promise.all([api.list("books"), api.list("members")]);
-    state.books = books.sort(byId);
-    state.members = members.sort(byId);
+    const response = await fetch("./db.json");
+    if (!response.ok) throw new Error(`db.json could not be loaded (${response.status})`);
+    const data = await response.json();
+    if (!Array.isArray(data.books) || !Array.isArray(data.members)) {
+      throw new Error("db.json must contain books and members arrays");
+    }
+    state.books = data.books.sort(byId);
+    state.members = data.members.sort(byId);
     state.loaded = true;
   } catch (err) {
-    state.error = `Couldn't load data. ${err.message}. Check your API_BASE URL and that the books and members resources exist.`;
+    state.error = `Couldn't load data from db.json. ${err.message}`;
   }
   render();
 }
